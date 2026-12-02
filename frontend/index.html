@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta-Utec Mission Simulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%230d1420%27 stroke=%27%23f5b301%27 stroke-width=%273%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">&#916;</span><div><h1>Mission Simulator</h1><p>Delta-Utec &middot; VLEO smallsat &middot; drag &middot; electric propulsion</p></div></div>
+  <div class="actions">
+    <select id="preset" title="Load a preset"></select>
+    <button id="btnImport" class="ghost" title="Load a configuration file">Import</button>
+    <button id="btnExport" class="ghost" title="Save the configuration as JSON">Export</button>
+    <button id="btnCsv" class="ghost" disabled title="Download results of the selected satellite">CSV</button>
+    <button id="btnRun" class="primary">Run simulation</button>
+    <input type="file" id="fileIn" accept=".json" hidden>
+  </div>
+</header>
+<main>
+  <aside id="form"></aside>
+  <section id="results">
+    <div class="bar">
+      <nav id="tabs">
+        <button data-tab="map" class="on">Ground track</button>
+        <button data-tab="plots">Plots</button>
+        <button data-tab="summary">Summary &amp; events</button>
+      </nav>
+      <label class="satsel">Satellite <select id="satSel"></select></label>
+      <span id="status">Set the inputs and press Run.</span>
+    </div>
+    <div id="tab-map" class="tab on">
+      <div id="map"></div>
+      <div class="mapbar">
+        <input type="range" id="tSlider" min="0" max="0" value="0">
+        <div id="readout"></div>
+        <div class="legend">
+          <span><i style="background:#f5b301"></i>sunlit</span><span><i style="background:#e06c2f"></i>penumbra</span>
+          <span><i style="background:#3d5afe"></i>umbra</span><span><i style="background:#19c37d"></i>station contact</span>
+          <span><i style="background:rgba(0,200,255,.45)"></i>camera swath</span>
+        </div>
+      </div>
+    </div>
+    <div id="tab-plots" class="tab">
+      <div class="plotctl">
+        <div id="groups"></div>
+        <label><input type="checkbox" id="allSats"> overlay all satellites (first quantity of each plot)</label>
+        <div class="custom">Custom: <select id="cx"></select> vs <select id="cy"></select> <button id="btnCustom" class="ghost">Add plot</button></div>
+      </div>
+      <div id="plots"></div>
+    </div>
+    <div id="tab-summary" class="tab"><div id="summary"></div></div>
+  </section>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/plotly-basic.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

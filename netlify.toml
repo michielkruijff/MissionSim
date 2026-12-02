@@ -1,0 +1,10 @@
+# Netlify serves the static frontend; /api/* is proxied to the Railway service.
+# Replace the host below with your Railway public domain after the first Railway deploy.
+[build]
+  publish = "frontend"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://REPLACE-WITH-YOUR-RAILWAY-DOMAIN.up.railway.app/api/:splat"
+  status = 200
+  force = true
