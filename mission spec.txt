@@ -1,0 +1,43 @@
+I wrote in 2005-ish timeframe a space tether mission simulator (YESSIM) and a Electrodynamic Tether simulator (ETBSIM), in Borland Delphi Pascal. I would like you to take all the useful bits to rebuild this into a space mission simulator, without tether, but focussed on box-shaped smallsat in VLEO, with drag, electric propulsion.
+The original code includes many useful components:
+- simple Newtonian integrator
+- gravity models Earth, Sun, Moon
+- earth flattening (altitude) simple model
+- transformations from inertial coordinates to orbital parameters, ground coordinates and v.v.
+- Julian date transformation
+- air drag models in rarefied flow (including VLEO / re-entry altitude) and (simplified) panel model
+- hollow cathode and FEAC models
+- advanced atmospheric models
+- advanced ionospheric models
+- attitude propagation model
+- ground track 
+- ground station visibility
+- attitude angular conversions
+- ...
+Possibly useful for later: transformations for re-entry (flight angle etc); re-entry shock wave and heat calculations, thermal propagation
+
+The mission simulator to be developed can be pushed to GitHub, use Railway and Netlify, and run on mission.delta-utec.com.
+It should take as input:
+- box dimensions
+- control torque max around 3 axis
+- attitude determination accuracy
+- simple attitude control laws (try to keep camera pointing down, max power, none etc) 
+- 2 solar panel directions (in one of 3 axes) and rectangular dimensions, sun-tracking option (rotating around single shaft), efficiency at 90 deg
+- thrust vector (in one of 3 axes), thrust level or Isp and mass flow as function of gas inflow into projected front of the box (for airbreathing option)
+- simple thrust control law (drag compensating, constant, intermittent, perigee or apogee only)
+- camera (ground pointing plane) FOV & number of pixels, shutter time.
+- multiple satellite option, and distribution over orbit, altitude range, RAAN
+- initial conditions (choose between TLE, orbital parametes, cartesian, lon/lat/alt/azi/flight angle etc.) 
+- sun/moon/gravity model switch
+- atmospheric & ionospheric model selection
+- ground station positions (upto 10)
+Take into account thrust, drag, aerodynamic torque (simplified), gravity, control torques
+As output:
+- XYZ,dX,dY,dZ, orbital parameters, altitude, attitude (inertial, vs nadir/velocity), rates
+- status: in (pen)umbra; communication (station number), 
+- solar panel power
+- air density 
+- groundtrack with umbra & penumbra, ground station visibility regions, ground coverage swath (graphical, zoomable on earth map)
+- resolution of camera, smearing due to angular motion (number of pixels)
+- distance to camera ground point
+- activity of thrusters and controls
