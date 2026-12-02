@@ -244,11 +244,16 @@ const ECL_COL = ['#f5b301', '#e06c2f', '#3d5afe'];
 const SAT_COL = ['#27c4f5', '#ff7ab6', '#9be564', '#c792ea', '#ffb86c', '#7fdbca', '#f78c6c', '#82aaff'];
 function initMap() {
   map = L.map('map', {worldCopyJump: true, minZoom: 1, zoomSnap: 0.5}).setView([20, 0], 2);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom: 12, subdomains: 'abcd',
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+  // keyless tile services; pick the base map with the layer control (top right)
+  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'});
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'});
+  const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap'});
+  osm.addTo(map);
+  L.control.layers({'Street map': osm, 'Satellite': sat, 'Topographic': topo}, null, {position: 'topright'}).addTo(map);
   // graticule, so the map stays readable if the tile server cannot be reached
-  for (let la = -60; la <= 60; la += 30) L.polyline([[la, -540], [la, 540]], {color: '#263750', weight: la ? 0.6 : 1.2, interactive: false}).addTo(map);
-  for (let lo = -540; lo <= 540; lo += 30) L.polyline([[-85, lo], [85, lo]], {color: '#263750', weight: 0.6, interactive: false}).addTo(map);
+  for (let la = -60; la <= 60; la += 30) L.polyline([[la, -540], [la, 540]], {color: '#5b6f8f', opacity: 0.5, weight: la ? 0.6 : 1.2, interactive: false}).addTo(map);
+  for (let lo = -540; lo <= 540; lo += 30) L.polyline([[-85, lo], [85, lo]], {color: '#5b6f8f', opacity: 0.5, weight: 0.6, interactive: false}).addTo(map);
   layer = L.layerGroup().addTo(map);
 }
 function segments(lat, lon, key) {   // split on antimeridian jumps, gaps and key changes
@@ -282,7 +287,8 @@ function drawMap() {
       L.polygon(q, {stroke: false, fillColor: '#00c8ff', fillOpacity: 0.35}).addTo(layer);
     }
     segments(c.lat_deg, c.lon_deg, i => c.gs[i] ? 1 : 0).filter(g => g.k).forEach(g => L.polyline(g.pts, {color: '#19c37d', weight: 8, opacity: 0.45}).addTo(layer));
-    segments(c.lat_deg, c.lon_deg, i => c.eclipse[i]).forEach(g => L.polyline(g.pts, {color: ECL_COL[g.k], weight: 2.5}).addTo(layer));
+    segments(c.lat_deg, c.lon_deg).forEach(g => L.polyline(g.pts, {color: '#0d1420', weight: 5.5, opacity: 0.75, interactive: false}).addTo(layer));
+    segments(c.lat_deg, c.lon_deg, i => c.eclipse[i]).forEach(g => L.polyline(g.pts, {color: ECL_COL[g.k], weight: 3}).addTo(layer));
   });
   marker = L.circleMarker([0, 0], {radius: 7, color: '#fff', weight: 2, fillColor: '#f5b301', fillOpacity: 1}).addTo(layer);
   const n = result.satellites[sat].columns.t.length; const sl = $('#tSlider'); sl.max = n - 1; if (+sl.value > n - 1) sl.value = 0;
