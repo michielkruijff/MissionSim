@@ -7,7 +7,8 @@ Ported from RESTglobalvars.pas / BEADUTIL.pas:
   nrlmsis      - 'MSIS'    : the original called gtd7_ in Atmosphere.dll (MSISE Fortran). Here: pymsis
                              (NRLMSIS 2.x / MSISE-00), same inputs F10.7, F10.7a, Ap.
 Each model returns (rho [kg/m3], T [K], M [kg/kmol]).
-The HWM wind model (gws5_ in Atmosphere.dll) and WeatherNow.dll had no source and are not ported.
+The HWM93 wind model (gws5_ in Atmosphere.dll) is not ported; a constant horizontal wind
+(wind_east_m_s, wind_north_m_s, relative to the co-rotating atmosphere) can be set instead.
 """
 import math
 
@@ -173,6 +174,8 @@ class Atmosphere:
         self.f107a = float(cfg.get("f107a", 150.0))
         self.ap = float(cfg.get("ap", 4.0))
         self.msis_version = cfg.get("msis_version", 2.1)
+        self.wind_e = float(cfg.get("wind_east_m_s", 0.0))
+        self.wind_n = float(cfg.get("wind_north_m_s", 0.0))
         self.warning = None
         self._pymsis = None
         if self.model == "nrlmsis":

@@ -102,3 +102,21 @@ def test_drag_decay_and_constellation():
     assert out["satellites"][0]["summary"]["mean_sma_change_km"] < -0.5
     raans = [s["columns"]["raan_deg"][0] for s in out["satellites"]]
     assert abs((raans[1] - raans[0]) % 360 - 120) < 1e-6
+
+
+def test_iri_and_igrf_along_track():
+    out = simulate({"duration_s": 5400})
+    assert not out["warnings"]
+    c = out["satellites"][0]["columns"]
+    assert all(v is not None and 1e9 < v < 1e13 for v in c["ne_m3"])
+    assert all(200 < v < 500 for v in c["hmf2_km"])
+    assert all(18000 < v < 65000 for v in c["b_total_nT"])          # 250 km: ~22-57 uT
+    # nadir pointing: body z is down, so B_body_z ~ -B_up
+    assert all(abs(z + u) < 0.01 * b for z, u, b in zip(c["b_body_z_nT"], c["b_up_nT"], c["b_total_nT"]))
+
+
+def test_wind_increases_sideslip():
+    base = {"duration_s": 1500, "thruster": {"control_law": "off"}}
+    a = simulate(base)["satellites"][0]["columns"]["sideslip_deg"]
+    b = simulate({**base, "atmosphere": {"wind_east_m_s": 300}})["satellites"][0]["columns"]["sideslip_deg"]
+    assert max(map(abs, b)) > max(map(abs, a)) + 0.5

@@ -17,7 +17,8 @@ from .vec import (add, sub, scale, dot, cross, norm, unit, qmul, qconj, qnorm, q
                   quat_from_euler321, triad, axis)
 from .gravity import accel_earth, accel_sun_moon
 from .atmosphere import Atmosphere
-from .ionosphere import Ionosphere
+from .ionosphere import Ionosphere, iri_track
+from .magnetic import igrf_track, enu_to_ecef
 from .aero import box_panels, aero_force_torque, projected_area, knudsen, fm_weight
 from .propulsion import Thruster
 
@@ -35,10 +36,12 @@ def default_config():
         "dt_s": 1.0,
         "output_dt_s": 20.0,
         "seed": 1,
-        "models": {"gravity_degree": 2, "sun": True, "moon": True, "gravity_gradient": True},
+        "models": {"gravity_degree": 2, "sun": True, "moon": True, "gravity_gradient": True,
+                   "magnetic_field": True},
         "atmosphere": {"model": "nrlmsis", "f107": 150.0, "f107a": 150.0, "ap": 4.0, "density_scale": 1.0,
-                       "exospheric_temp_K": 1000.0, "rho0": 1.225, "scale_height_m": 7200.0},
-        "ionosphere": {"model": "chapman"},
+                       "exospheric_temp_K": 1000.0, "rho0": 1.225, "scale_height_m": 7200.0,
+                       "wind_east_m_s": 0.0, "wind_north_m_s": 0.0},
+        "ionosphere": {"model": "iri"},
         "spacecraft": {
             "mass_kg": 30.0, "propellant_kg": 1.0,
             "box_m": [0.6, 0.25, 0.25], "com_offset_m": [0.03, 0.0, 0.0], "inertia_kgm2": None,
@@ -182,7 +185,8 @@ COLUMNS = [
     "eclipse", "illum", "sun_beta_deg",
     "gs", "gs_range_km", "gs_elev_deg", "fspl_dB",
     "p_solar_W", "p_panel1_W", "p_panel2_W", "p_thruster_W", "battery_Wh",
-    "rho", "temp_K", "molar_mass", "knudsen", "ne_m3",
+    "rho", "temp_K", "molar_mass", "knudsen", "ne_m3", "nmf2_m3", "hmf2_km",
+    "b_total_nT", "b_east_nT", "b_north_nT", "b_up_nT", "b_body_x_nT", "b_body_y_nT", "b_body_z_nT",
     "drag_mN", "lift_mN", "cd_eff", "front_area_m2", "thrust_mN", "thruster_on", "thrust_avail_mN",
     "beam_current_A", "mass_kg", "dv_m_s",
     "tq_ctrl_x", "tq_ctrl_y", "tq_ctrl_z", "tq_sat", "tq_aero_uNm", "tq_gg_uNm",
@@ -290,7 +294,8 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
         if law in ("nadir", "none"):
             return triad((0, 0, 1.0), nadir, (1.0, 0, 0), v)
         if law == "ram":
-            vr = (v[0] + OMEGA_E * r[1], v[1] - OMEGA_E * r[0], v[2])
+            wnd = env.get("wind", (0.0, 0.0, 0.0))
+            vr = (v[0] + OMEGA_E * r[1] - wnd[0], v[1] - OMEGA_E * r[0] - wnd[1], v[2] - wnd[2])
             return triad((1.0, 0, 0), vr, (0, 0, 1.0), nadir)
         if law == "max_power":
             p = panels[0] or panels[1]
@@ -328,8 +333,9 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
         w = [w[0] + wb[0], w[1] + wb[1], w[2] + wb[2]] if law != "max_power" else w
     s = [r0[0], r0[1], r0[2], v0[0], v0[1], v0[2], q[0], q[1], q[2], q[3], w[0], w[1], w[2], m0]
 
-    env = {}
+    env = {"wind": (0.0, 0.0, 0.0)}
     diag = {}
+    has_wind = atm.wind_e != 0.0 or atm.wind_n != 0.0
 
     def deriv(s, want_diag=False):
         rx, ry, rz, vx, vy, vz = s[0], s[1], s[2], s[3], s[4], s[5]
@@ -342,7 +348,8 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
             a3 = accel_sun_moon(r, env["sun"], env["moon"], use_sun, use_moon)
             ax += a3[0]; ay += a3[1]; az += a3[2]
         R = qmat(q)
-        vr = (vx + OMEGA_E * ry, vy - OMEGA_E * rx, vz)
+        wnd = env["wind"]
+        vr = (vx + OMEGA_E * ry - wnd[0], vy - OMEGA_E * rx - wnd[1], vz - wnd[2])
         V = math.sqrt(vr[0] * vr[0] + vr[1] * vr[1] + vr[2] * vr[2])
         ub = mtv(R, (vr[0] / V, vr[1] / V, vr[2] / V))
         fa = aero_force_torque(env["panels"], ub, V, env["rho"], env["T"], env["M"], Tw, sn, st, env["wfm"])
@@ -413,6 +420,12 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
             break
         when = epoch + timedelta(seconds=t)
         rho, T, Mm = atm(alt, lat, lon, when)
+        if has_wind:
+            e_h = unit((-r[1], r[0], 0.0))
+            n_h = cross(unit(r), e_h)
+            wind_i = (atm.wind_e * e_h[0] + atm.wind_n * n_h[0], atm.wind_e * e_h[1] + atm.wind_n * n_h[1],
+                      atm.wind_e * e_h[2] + atm.wind_n * n_h[2])
+            env["wind"] = wind_i
         wfm = fm_weight(knudsen(rho, Mm, Lref), kn_c, kn_f)
         ecl, illum = F.eclipse(r, sun)
         rs = sub(sun, r)
@@ -474,7 +487,8 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
                    qt_c=qconj(qt), w_ref=w_ref, dq=dq)
 
         # ---- thrust command (needs the aerodynamic force at the current state)
-        vr = (v[0] + OMEGA_E * r[1], v[1] - OMEGA_E * r[0], v[2])
+        wnd = env["wind"]
+        vr = (v[0] + OMEGA_E * r[1] - wnd[0], v[1] - OMEGA_E * r[0] - wnd[1], v[2] - wnd[2])
         V = norm(vr)
         ub = mtv(R, scale(vr, 1.0 / V))
         fa = aero_force_torque(plist, ub, V, rho, T, Mm, Tw, sn, st, wfm)
@@ -584,7 +598,8 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
                    gs_i, gs_rng / 1e3 if gs_rng else None, gs_el * DEG if gs_el is not None else None,
                    20 * math.log10(4 * math.pi * gs_rng * freq / C_LIGHT) if gs_rng else None,
                    p_solar, p_w[0], p_w[1], p_thr, batt / 3600.0 if batt_cap > 0 else None,
-                   rho, T, Mm, knudsen(rho, Mm, Lref), ne,
+                   rho, T, Mm, knudsen(rho, Mm, Lref), ne, None, None,
+                   None, None, None, None, None, None, None,
                    drag * 1e3, lift * 1e3, drag / (qdyn * a_front_all) if qdyn * a_front_all > 0 else None,
                    a_front_all, thrust * 1e3, 1 if thrust > 0 else 0, t_av * 1e3, i_beam, s[13], dv_total,
                    tc[0], tc[1], tc[2], diag["sat"],
@@ -613,6 +628,30 @@ def simulate_one(cfg, r0, v0, name, epoch, shared, steps_budget):
         s[6] /= qn; s[7] /= qn; s[8] /= qn; s[9] /= qn
         dv_total += thrust / s[13] * dt
         steps_done += 1
+
+    # ---- along-track models evaluated after the run (vectorised): IRI ionosphere, IGRF field
+    if cols["t"]:
+        alt_km = cols["alt_km"]
+        if iono.use_iri:
+            try:
+                cols["ne_m3"], cols["nmf2_m3"], cols["hmf2_km"] = iri_track(
+                    epoch, cols["t"], cols["lat_deg"], cols["lon_deg"], alt_km, iono.f107)
+            except Exception as ex:
+                warnings.append(f"IRI evaluation failed ({ex}); electron density is from the Chapman layer")
+        if bool(mdl.get("magnetic_field", True)):
+            try:
+                be, bn, bu = igrf_track(epoch, cols["lat_deg"], cols["lon_deg"], alt_km)
+                bx, by, bz, bt = [], [], [], []
+                for j in range(len(be)):
+                    b_e = enu_to_ecef(be[j], bn[j], bu[j], cols["lat_deg"][j], cols["lon_deg"][j])
+                    b_i = F.ecef_to_eci(b_e, F.gmst(day0 + cols["t"][j] / 86400.0))
+                    bb = mtv(qmat((cols["q0"][j], cols["q1"][j], cols["q2"][j], cols["q3"][j])), b_i)
+                    bx.append(bb[0]); by.append(bb[1]); bz.append(bb[2])
+                    bt.append(math.sqrt(be[j] ** 2 + bn[j] ** 2 + bu[j] ** 2))
+                cols.update(b_east_nT=be, b_north_nT=bn, b_up_nT=bu, b_total_nT=bt,
+                            b_body_x_nT=bx, b_body_y_nT=by, b_body_z_nT=bz)
+            except Exception as ex:
+                warnings.append(f"IGRF evaluation failed ({ex}); no magnetic field output")
 
     def rnd(x):
         if x is None:
@@ -694,6 +733,8 @@ def simulate(user_cfg):
     if atm.warning:
         warnings.append(atm.warning)
     iono = Ionosphere(cfg.get("ionosphere", {}), f107=atm.f107)
+    if iono.warning:
+        warnings.append(iono.warning)
     stations = []
     st_out = []
     for g in (cfg.get("ground_stations") or [])[:10]:

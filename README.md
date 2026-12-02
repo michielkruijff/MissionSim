@@ -7,7 +7,7 @@ the reusable parts of the 2005-2008 Delphi simulators YESSIM (MTBSim), ETBSIM an
 
 ```
 backend/            FastAPI service + physics package (deploy on Railway)
-  missionsim/       consts, vec, frames, gravity, atmosphere, ionosphere, aero, propulsion, sim
+  missionsim/       consts, vec, frames, gravity, atmosphere, ionosphere, magnetic, aero, propulsion, sim
   app.py            POST /api/simulate, GET /api/defaults, GET /api/health
 frontend/           static site (deploy on Netlify): input form, zoomable ground-track map, plots
 tests/              physics regression tests (pytest)
@@ -49,7 +49,7 @@ Railway instead if you prefer a single service.
 |---|---|
 | Integrator | fixed-step RK4 on position, velocity, quaternion, body rates, mass |
 | Gravity | point mass, J2, J2-J3, J2-J4; Sun and Moon third body (ESA SOLUNA ephemeris) |
-| Atmosphere | NRLMSIS 2.1 (pymsis), RefAtm fit, GOST/ATST81, exponential; co-rotating, no wind |
+| Atmosphere | NRLMSIS 2.1 (pymsis), RefAtm fit, GOST/ATST81, exponential; co-rotating, optional constant wind |
 | Aerodynamics | free-molecular panel model (pressure + shear, wall temperature, accommodation), Newtonian continuum side with Knudsen blending; force and torque on 6 box faces + deployed panels; no shadowing |
 | Attitude | Euler rigid-body equations, gravity-gradient torque, PD control with per-axis torque limit, determination error as a 30 s Gauss-Markov process; or ideal (kinematic) pointing |
 | Control laws | nadir, ram, max_power, inertial, none |
@@ -57,14 +57,16 @@ Railway instead if you prefer a single service.
 | Propulsion | conventional (thrust, Isp, propellant) or air-breathing (collected flow x Isp); laws: off, constant, drag compensation, intermittent, perigee, apogee; hollow-cathode or FEAC neutraliser power |
 | Camera | boresight +Z: distance to ground point, GSD, incidence, smear in pixels during shutter, swath edges |
 | Ground stations | up to 10: best visible station, range, elevation, free-space path loss, visibility circles |
-| Ionosphere | Chapman layer or ETBSIM table (electron density output only) |
+| Ionosphere | IRI via PyIRI (electron density, NmF2, hmF2 along the track), Chapman layer or ETBSIM table; output only |
+| Magnetic field | IGRF-14 via ppigrf along the track, in the local east/north/up frame and in body axes; output only |
 
 Body axes in the nominal attitude: +X flight direction, +Z nadir, +Y = Z x X.
 Inertial frame: mean equatorial of date. All API output in SI unless the column name says otherwise.
 
 ### Known simplifications
 
-- No solar radiation pressure, no magnetic torques, no atmospheric wind (HWM), no IRI / IGRF.
+- No solar radiation pressure, no magnetic torques (the field is output only), no HWM wind model (constant wind only).
+- IRI and IGRF are evaluated at the output samples after the run; IRI layer parameters are interpolated from a 15-minute UT grid.
 - Thrust acts through the centre of mass. Reaction-wheel momentum is not tracked (torque limit only).
 - Sun-tracking and deployed panels do not shadow the body or each other (power or aerodynamics).
 - `perigee` / `apogee` thrusting uses the osculating true anomaly, which is noisy for near-circular orbits.

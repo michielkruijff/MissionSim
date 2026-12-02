@@ -3,3 +3,5 @@ uvicorn[standard]>=0.29
 sgp4>=2.23
 pymsis>=0.9
 numpy>=1.26
+PyIRI==0.1.7
+ppigrf>=2.0

@@ -27,11 +27,25 @@
 | `ETBSim/ETBCathode.pas`, `Beadinit.pas` (FEACIV), `ETBMain.pas` (`VfromIV`) | FEAC Fowler-Nordheim I-V and fit, fixed hollow-cathode drop | `propulsion.Cathode`, `feac_fit` | used here as the thruster neutraliser power model |
 | `ETBSim/Beadinit.pas` electron-density table | ionosphere along the orbit | `ionosphere.ETB_TABLE` | the source reused index 8 for the last five rows; ported as the evident intent |
 
+## Compiled Fortran DLLs
+
+All are 32-bit Windows builds (checked from the file headers), so they can be called from a 32-bit
+Python on Windows through `ctypes` but not on a Linux server. They wrap public models, which are
+replaced as follows:
+
+| DLL | Model | Replacement | Status |
+|---|---|---|---|
+| `Atmosphere.dll` `gtd7_` | MSIS density | NRLMSIS 2.1, `pymsis` | in the loop |
+| `Atmosphere.dll` `gws5_` | HWM93 wind | none yet (needs a Fortran build of HWM14); constant wind input instead | open |
+| `ETBSim/IRI.dll` `iris13` | IRI | `PyIRI` (pure-Python IRI) | along-track output |
+| `MagField.dll` `igrf`, Geopack | IGRF | IGRF-14, `ppigrf` | along-track output |
+| `WeatherNow.dll` | weather below 60 km | none | not needed above 90 km |
+
+The DLLs remain useful on the laptop as a reference to compare the replacements against the values
+YESSIM / ETBSIM computed.
+
 ## Not ported
 
-- **IRI ionosphere** (`IRI.dll`), **IGRF magnetic field** (`MagField.dll`), **HWM winds** and
-  **WeatherNow** (`Atmosphere.dll`, `WeatherNow.dll`): compiled Fortran, no source in the archive.
-  A Chapman-layer model stands in for IRI. Python packages exist for IRI and IGRF if they are needed later.
 - **Tether dynamics** (bead model, deployment, brake, electrodynamic current collection): out of scope.
 - **Re-entry** (`AntonHeat.pas` shock and heating, `AvanzedTPS.pas` thermal protection, capsule
   aerodynamic databases, Monte-Carlo): kept for a later phase. The aerodynamic kernel already includes
