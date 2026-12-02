@@ -16,7 +16,7 @@ from missionsim.ionosphere import MODELS as ION_MODELS
 
 app = FastAPI(title="Delta-Utec Mission Simulator", version=__version__)
 origins = [o.strip() for o in os.environ.get(
-    "ALLOWED_ORIGINS", "https://mission.delta-utec.com,http://localhost:8000,http://localhost:8888").split(",")]
+    "ALLOWED_ORIGINS", "https://orbits.delta-utec.com,https://mission.delta-utec.com,http://localhost:8000,http://localhost:8888").split(",")]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 

@@ -26,18 +26,20 @@ Open http://localhost:8000 - the backend also serves the frontend. Tests: `pytho
 
 ## Deploy
 
+Live: API and site on Railway at https://orbits.up.railway.app, public address https://orbits.delta-utec.com.
+
 1. **GitHub** - from this folder:
    `git init && git add . && git commit -m "Mission simulator v0.1" && git branch -M main`
    `git remote add origin https://github.com/<account>/mission-sim.git && git push -u origin main`
    (If this folder is inside OneDrive, copy it to a non-synced location first; OneDrive and `.git` do not mix well.)
 2. **Railway** - New project > Deploy from GitHub repo. `railway.json` selects the Dockerfile and the
    health check. Generate a public domain under Settings > Networking.
-   Optional variable `ALLOWED_ORIGINS` (default allows `https://mission.delta-utec.com`).
+   Optional variable `ALLOWED_ORIGINS` (default allows `https://orbits.delta-utec.com` and `https://mission.delta-utec.com`).
 3. **Netlify** - New site from the same repo; `netlify.toml` publishes `frontend/`.
    Put the Railway domain in `netlify.toml` (the `/api/*` proxy) **or** in `frontend/config.js`
    (`window.MISSIONSIM_API = 'https://<railway-domain>'`). The proxy has a ~26 s limit on Netlify,
    so use `config.js` if you expect long runs.
-4. **DNS** - add `mission.delta-utec.com` as a custom domain in Netlify and create the CNAME record
+4. **DNS** - add `orbits.delta-utec.com` as a custom domain in Netlify and create the CNAME record
    Netlify shows you at your DNS provider.
 
 The Railway service alone also serves the complete site, so steps 3-4 can point the domain at
